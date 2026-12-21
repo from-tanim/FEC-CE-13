@@ -139,6 +139,8 @@ summary{cursor:pointer;font-weight:700}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .photos img{width:100%;height:140px;object-fit:cover;border-radius:8px}
 .hide{display:none!important}
+.photos figure{margin:0}
+.photos figcaption{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
 </style></head><body>
 
 <header>
@@ -167,10 +169,22 @@ summary{cursor:pointer;font-weight:700}
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const chips=(id,cur,fn)=>{$(id).innerHTML=[1,2,3,4,5,6,7,8].map(n=>'<button type="button" data-n="'+n+'" class="'+(n===cur?"on":"")+'">Sem '+n+'</button>').join("");$(id).onclick=e=>{const n=+e.target.dataset.n;if(n)fn(n)}};
-// photos: put files in a gallery/ folder, then list them, e.g. 1:["gallery/tour.jpg"]
-const PHOTOS={1:[]};
-function pics(n){chips("ps",n,pics);const p=PHOTOS[n]||[];$("pg").innerHTML=p.length?p.map(u=>'<a href="'+u+'"><img loading="lazy" src="'+u+'" alt="Semester '+n+' batch photo"></a>').join(""):"<p>No photos for this semester yet. Send yours to the class representative.</p>"}
+// Photos go in gallery/sem1, gallery/sem2 ... The file name becomes the caption.
+// Fill in REPO ("username/repository") only if you use a custom domain.
+const REPO="";
+const repo=()=>{if(REPO)return REPO;const u=location.hostname.split(".")[0],p=location.pathname.split("/").filter(Boolean)[0];return u+"/"+(p&&!p.endsWith(".html")?p:u+".github.io")};
+let cur=1;
+async function pics(n){
+  cur=n;chips("ps",n,pics);
+  const say=t=>{if(cur===n)$("pg").innerHTML=t};
+  say("<p>Loading photos…</p>");
+  try{
+    const r=await fetch("https://api.github.com/repos/"+repo()+"/contents/gallery/sem"+n);
+    if(!r.ok&&r.status!==404)throw 0;
+    const l=(r.ok?await r.json():[]).filter(f=>/\.(jpe?g|png|webp|gif)$/i.test(f.name));
+    say(l.length?l.map(f=>{const c=esc(f.name.replace(/\.[^.]+$/,"").replace(/_/g," ")),u="gallery/sem"+n+"/"+encodeURIComponent(f.name);return '<figure><a href="'+u+'"><img loading="lazy" src="'+u+'" alt="'+c+'"></a><figcaption>'+c+'</figcaption></figure>'}).join(""):"<p>No photos for this semester yet.</p>");
+  }catch(e){say("<p>Photos couldn’t load. Try again later.</p>")}
+}
 pics(1);
-
 </script>
 </body></html>
